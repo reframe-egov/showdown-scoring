@@ -12,14 +12,17 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+label{font-weight:700;font-size:14px;display:grid;gap:6px}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel);font-weight:700}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
-input,textarea{width:100%;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+input,textarea,select{width:100%;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
 a{color:var(--y)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .muted{color:var(--mute)}
 .yb{background:var(--y);color:#0e0e0e}
+.lg{display:inline-grid;vertical-align:middle;place-items:center;flex:none;object-fit:cover;background:#2a2a2a;color:var(--y);font-weight:900;border-radius:8px;width:48px;height:48px;font-size:22px}
+.lg.s24{width:24px;height:24px;font-size:12px;border-radius:6px}.lg.s56{width:56px;height:56px;font-size:24px;border-radius:10px}.lg.s96{width:clamp(64px,8vw,104px);height:clamp(64px,8vw,104px);font-size:40px;border-radius:14px;background:#0e0e0e}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -55,7 +58,7 @@ main{padding:20px 0 60px}
 .chip .live{font-size:11px;font-weight:800;letter-spacing:0;padding:2px 6px;border-radius:99px;background:var(--red);color:#fff}
 .chip .tick{color:var(--ok)}.chip.on .tick{color:#0e0e0e}
 .teamhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:18px 0 12px;flex-wrap:wrap}
-.teamhead h2{font-size:clamp(28px,7vw,44px)}
+.teamhead h2{font-size:clamp(28px,7vw,44px);display:flex;align-items:center;gap:12px}
 .total{font-size:44px;font-weight:900;color:var(--y);line-height:1}
 .total small{font-size:15px;color:var(--mute);font-weight:500}
 .crit{background:var(--panel);border-radius:14px;padding:16px;margin-bottom:12px}
@@ -83,7 +86,7 @@ details dt{font-weight:800}details dd{margin:0;color:var(--mute)}
 <style>
 /* screen */
 #v-screen{padding:24px 0}
-.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--y);color:#0e0e0e;border-radius:18px;padding:22px 26px;margin-bottom:22px}
+.now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--y);color:#0e0e0e;border-radius:18px;padding:22px 26px;margin-bottom:22px}
 .now small{font-weight:700;font-size:15px}
 .now h2{font-size:clamp(32px,5vw,64px)}
 .now .cnt{font-size:clamp(28px,4vw,52px);font-weight:900;text-align:right;line-height:1}
@@ -109,7 +112,28 @@ details dt{font-weight:800}details dd{margin:0;color:var(--mute)}
 <section id="v-screen" class="wrap" hidden></section>
 
 <style>
+/* announce */
+.ann{position:relative;overflow:hidden;min-height:70vh;display:grid;gap:22px;align-content:center;text-align:center;padding:24px 0}
+.ann .kick{font-size:clamp(18px,2.4vw,26px);color:var(--mute);font-weight:700}
+.prize{border-radius:22px;padding:clamp(20px,3vw,36px);display:grid;justify-items:center;gap:12px}
+.prize .lbl{font-weight:800;font-size:clamp(16px,2vw,22px)}
+.prize h2{font-size:clamp(40px,7vw,96px)}
+.prize .pts{font-size:clamp(16px,2vw,22px);font-weight:700;display:block}
+.prize .lg{width:clamp(96px,12vw,160px);height:clamp(96px,12vw,160px);font-size:64px;border-radius:20px}
+.win{background:var(--y);color:#0e0e0e}.win .lg{background:#0e0e0e}
+.run{background:var(--panel);border:2px solid var(--y)}
+.run h2{font-size:clamp(30px,4.5vw,60px)}
+.wait{border:2px dashed var(--line);color:var(--mute);border-radius:22px;padding:28px;font-size:clamp(20px,2.6vw,30px);font-weight:800}
+.conf{position:absolute;inset:0;pointer-events:none}
+.conf i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 /* setup */
+.lrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lrow b{flex:1}
+.lrow label,.lrow button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0e0e0e;font-weight:700;font-size:14px;display:inline-flex;align-items:center;cursor:pointer}
+.lrow input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.danger{background:#0e0e0e;border:1px solid var(--red);color:var(--red)}
+.danger.armed{background:var(--red);color:#fff}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .card{background:var(--panel);border-radius:14px;padding:18px}
 .card h2{font-size:22px;margin-bottom:10px}
@@ -138,6 +162,8 @@ const $=id=>document.getElementById(id);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const jkey=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'judge';
 const tot=d=>C.every(c=>d?.s?.[c.id])?C.reduce((a,c)=>a+d.s[c.id]/4*c.w,0):null;
+const logo=(t,c='')=>{const u=t?.logo;return typeof u==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)?`<img class="lg ${c}" src="${u}" alt="">`:`<span class="lg ${c}" aria-hidden="true">${esc((t?.name||'?').trim().charAt(0).toUpperCase())}</span>`};
+const teamOf=id=>teams().find(t=>t.id===id);
 const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1);
 
 let user=null,db=null,cfg=null,scores=[],cfgLive=false,err='';
@@ -204,13 +230,13 @@ function confirmLeave(){ // two taps instead of confirm()
 }
 function renderChips(){
   const el=$('chips');if(!el)return;
-  el.innerHTML=teams().map(t=>`<button class="chip ${t.id===st.pick?'on':''}" data-t="${esc(t.id)}">${myDoc(t.id)?'<span class="tick">✓</span>':''}${esc(t.name)}${t.id===cfg.current?'<span class="live">LIVE</span>':''}</button>`).join('');
+  el.innerHTML=teams().map(t=>`<button class="chip ${t.id===st.pick?'on':''}" data-t="${esc(t.id)}">${myDoc(t.id)?'<span class="tick">✓</span>':''}${logo(t,'s24')}${esc(t.name)}${t.id===cfg.current?'<span class="live">LIVE</span>':''}</button>`).join('');
   el.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function renderCard(){
   const el=$('card');if(!el)return;
   const d=st.draft,t=tot(d),done=myDoc(st.pick);
-  el.innerHTML=`<div class="teamhead"><h2>${esc(teamName(st.pick))}</h2><div class="total">${t==null?'–':f1(t)}<small> / 100</small></div></div>
+  el.innerHTML=`<div class="teamhead"><h2>${logo(teamOf(st.pick),'s56')}${esc(teamName(st.pick))}</h2><div class="total">${t==null?'–':f1(t)}<small> / 100</small></div></div>
   ${C.map(c=>`<div class="crit"><h3>${esc(c.n)}<span>${c.w}%</span></h3><p class="q">${esc(c.q)}</p>
     <div class="pts">${[1,2,3,4].map(n=>`<button data-c="${c.id}" data-n="${n}" class="${d.s[c.id]===n?'on':''}" aria-label="${esc(c.n)}: ${n}">${n}</button>`).join('')}</div>
     <div class="ends"><span>1 Weak</span><span>4 Strong</span></div>
@@ -235,15 +261,26 @@ function renderScreen(){
   const v=$('v-screen'),b=blocker();
   if(b){v.innerHTML=b;return}
   const r=ranked(),J=judges().length,cur=r.find(t=>t.id===cfg.current);
-  const head=cur?`<div class="now"><div><small>Now presenting</small><h2>${esc(cur.name)}</h2></div><div class="cnt">${cur.n}${J?` / ${J}`:''}<small>scorecards in</small></div></div>`:'';
+  const A=cfg.ann;
+  if(A?.stage>0){
+    const W=r.find(t=>t.id===A.w),U=r.find(t=>t.id===A.r);
+    const card=(t,cls,lbl)=>t?`<div class="prize ${cls}"><div class="lbl">${lbl}</div>${logo(t)}<h2>${esc(t.name)}</h2>${t.avg!=null?`<span class="pts">${f1(t.avg)} / 100</span>`:''}</div>`:'';
+    const cols=['#ffd400','#ffffff','#ff5a4e','#7be38a','#ffd400'];
+    const conf=A.stage>1?`<div class="conf" aria-hidden="true">${Array.from({length:70},(_,i)=>`<i style="left:${(i*137)%100}%;background:${cols[i%5]};animation-duration:${3+(i%7)*0.6}s;animation-delay:${-(i%11)*0.5}s"></i>`).join('')}</div>`:'';
+    v.innerHTML=`<div class="ann">${conf}<div class="kick">Health Campaign Hackathon · Results</div>
+      ${A.stage>1?card(W,'win','🏆 Winner'):'<div class="wait">And the winner is…</div>'}
+      ${card(U,'run','Runner-up')}</div>`;
+    return;
+  }
+  const head=cur?`<div class="now">${logo(cur,'s96')}<div><small>Now presenting</small><h2>${esc(cur.name)}</h2></div><div class="cnt">${cur.n}${J?` / ${J}`:''}<small>scorecards in</small></div></div>`:'';
   if(cfg.hidden){
-    v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Scorecards <span class="muted" style="font-size:16px;font-weight:500">· scores hidden until the reveal</span></h2><div class="board">${teams().map(t=>{const a=r.find(x=>x.id===t.id);return `<div class="row"><div class="rk">·</div><div><div class="nm">${esc(t.name)}</div><div class="dots">${Array.from({length:Math.max(J,1)},(_,i)=>`<i class="${i<a.n?'f':''}"></i>`).join('')}</div></div><div class="sc">${a.n}<small>judges</small></div></div>`}).join('')}</div>`;
+    v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Scorecards <span class="muted" style="font-size:16px;font-weight:500">· scores hidden until the reveal</span></h2><div class="board">${teams().map(t=>{const a=r.find(x=>x.id===t.id);return `<div class="row"><div class="rk">·</div><div><div class="nm">${logo(t)}${esc(t.name)}</div><div class="dots">${Array.from({length:Math.max(J,1)},(_,i)=>`<i class="${i<a.n?'f':''}"></i>`).join('')}</div></div><div class="sc">${a.n}<small>judges</small></div></div>`}).join('')}</div>`;
     return;
   }
   let rank=0;
   v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Leaderboard</h2><div class="board">${r.map(t=>{if(t.avg!=null)rank++;return `<div class="row ${rank===1&&t.avg!=null&&!t.flag?'first':''}">
     <div class="rk">${t.avg==null?'·':rank}</div>
-    <div><div class="nm">${esc(t.name)}${t.flag?'<span class="badge">Security flag · can’t place first</span>':''}${t.id===cfg.current?'<span class="badge y">Live</span>':''}</div>
+    <div><div class="nm">${logo(t)}${esc(t.name)}${t.flag?'<span class="badge">Security flag · can’t place first</span>':''}${t.id===cfg.current?'<span class="badge y">Live</span>':''}</div>
     <div class="bar"><i style="width:${t.avg??0}%"></i></div>
     <div class="sub">${C.map((c,i)=>`<span>${esc(c.n.split(/[ ,&]/)[0])} ${t.per[i]==null?'–':t.per[i].toFixed(1)}</span>`).join('')}<span>${t.n} judge${t.n===1?'':'s'}</span></div></div>
     <div class="sc">${f1(t.avg)}<small>/ 100</small></div></div>`}).join('')}</div>`;
@@ -255,7 +292,8 @@ function renderSetup(){
   if(!db||err){v.innerHTML=blocker();return}
   if(!user){v.innerHTML=`<div class="card" style="max-width:520px"><h2>Organiser sign-in</h2><p class="muted">Only the organiser can change teams, who’s presenting and the reveal. Judges and the main screen don’t need to sign in.</p><button class="yb" id="inB">Sign in with Google</button> <span id="teamsM" class="muted" style="font-size:14px"></span></div>`;
     $('inB').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>alertMsg('Sign-in failed: '+(e?.message||'')));return}
-  const T=teams(),J=judges(),r=agg();
+  const T=teams(),J=judges(),r=agg(),rk=ranked().filter(t=>t.avg!=null);
+  const annW=cfg?.ann?.w||rk[0]?.id||T[0]?.id,annR=cfg?.ann?.r||rk.find(t=>t.id!==annW)?.id||T[1]?.id;
   v.innerHTML=`<div class="grid2">
   <div class="card"><h2>Teams</h2><p class="muted" style="margin:0 0 10px;font-size:14px">One team per line, in presenting order. Renaming keeps a team’s scores; deleting a line drops that team from the board.</p>
     <textarea id="teamsI" rows="10">${esc(T.map(t=>t.name).join('\n'))}</textarea><div style="height:10px"></div>
@@ -264,15 +302,60 @@ function renderSetup(){
     <h2 style="margin-top:22px">Main screen</h2><div class="btns"><button id="hideB" class="${cfg?.hidden?'on':''}">${cfg?.hidden?'Scores hidden · tap to reveal':'Scores showing · tap to hide'}</button></div>
     <p class="muted" style="font-size:14px">Hide scores while teams present so judges aren’t swayed, then reveal at the end. Judges’ phones open on the live team.</p>
     <p class="muted" style="font-size:14px">Judge link: this page’s address with <b>#judge</b>. Main screen: <b>#screen</b>.</p><p class="muted" style="font-size:13px">Signed in as ${esc(user.email)} · <a href="#setup" id="outB">Sign out</a></p></div></div>
+  <div class="grid2" style="margin-top:20px">
+  <div class="card"><h2>Team logos</h2><p class="muted" style="margin:0 0 8px;font-size:14px">Square images work best. Others are cropped to the centre square.</p>
+    <div id="logos">${T.map(t=>`<div class="lrow">${logo(t)}<b>${esc(t.name)}</b><label>${t.logo?'Change':'Upload'}<input type="file" accept="image/*" data-t="${esc(t.id)}"></label>${t.logo?`<button data-rm="${esc(t.id)}">Remove</button>`:''}</div>`).join('')||'<span class="muted">Add teams first.</span>'}</div>
+    <p id="logoM" class="muted" style="font-size:14px;margin:8px 0 0"></p></div>
+  <div class="card"><h2>Reset scores</h2><p class="muted" style="font-size:14px">Deletes every judge’s scorecard (${scores.length} now). Teams and logos stay. Use it after testing.</p>
+    <button class="danger" id="clrB">Clear all scores</button> <span id="clrM" class="muted" style="font-size:14px"></span></div></div>
+  <div class="card" style="margin-top:20px"><h2>Announce results</h2>
+    <p class="muted" style="font-size:14px;margin:0 0 12px">Pre-filled with the top two by score. Change them if the judges’ discussion lands differently. Then reveal on the main screen: runner-up first, then the winner.</p>
+    <div class="grid2" style="gap:12px">
+      <label>Winner<select id="winS">${T.map(t=>`<option value="${esc(t.id)}" ${t.id===annW?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
+      <label>Runner-up<select id="runS">${T.map(t=>`<option value="${esc(t.id)}" ${t.id===annR?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label></div>
+    <div class="btns" style="margin-top:12px"><button id="a1" class="${cfg?.ann?.stage===1?'on':''}">1 · Reveal runner-up</button><button id="a2" class="${cfg?.ann?.stage===2?'on':''}">2 · Reveal winner</button><button id="a0">Back to leaderboard</button></div>
+    <span id="annM" class="muted" style="font-size:14px"></span></div>
   <div class="card" style="margin-top:20px"><h2>Every judge’s scorecard</h2><p class="muted" style="font-size:14px;margin:0 0 10px">Totals out of 100 for the judges’ discussion.</p>
   <div class="scroll"><table><thead><tr><th>Team</th>${J.map(j=>`<th>${esc(j)}</th>`).join('')}<th>Average</th></tr></thead><tbody>
-  ${r.map(t=>`<tr><td>${esc(t.name)}</td>${J.map(j=>{const d=scores.find(x=>x.team===t.id&&x.judge===j);return `<td class="${d?.flag?'fl':''}" title="${esc(d?.note||'')}">${d?f1(tot(d)):'–'}${d?.flag?' ⚑':''}</td>`}).join('')}<td><b>${f1(t.avg)}</b></td></tr>`).join('')}
+  ${r.map(t=>`<tr><td>${logo(t,'s24')} ${esc(t.name)}</td>${J.map(j=>{const d=scores.find(x=>x.team===t.id&&x.judge===j);return `<td class="${d?.flag?'fl':''}" title="${esc(d?.note||'')}">${d?f1(tot(d)):'–'}${d?.flag?' ⚑':''}</td>`}).join('')}<td><b>${f1(t.avg)}</b></td></tr>`).join('')}
   </tbody></table></div>
   ${scores.some(d=>d.note)?`<h3 style="margin:18px 0 8px;font-size:16px">Judges’ notes</h3>${scores.filter(d=>d.note).map(d=>`<p style="margin:0 0 8px;font-size:14px"><b>${esc(teamName(d.team))}</b> · ${esc(d.judge)}: <span class="muted">${esc(d.note)}</span></p>`).join('')}`:''}</div>`;
   $('teamsB').onclick=saveTeams;
   $('outB').onclick=e=>{e.preventDefault();firebase.auth().signOut()};
   $('curB').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setCfg({current:b.dataset.t})};
   $('hideB').onclick=()=>setCfg({hidden:!cfg?.hidden});
+  $('logos').addEventListener('change',async e=>{const i=e.target.closest('input[type=file]');if(!i||!i.files[0])return;
+    const m=$('logoM');m.textContent='Uploading…';m.style.color='';
+    try{const d=await toLogo(i.files[0]);await setCfg({teams:teams().map(t=>t.id===i.dataset.t?{...t,logo:d}:t)});m.textContent='Logo saved';m.style.color='var(--ok)'}
+    catch(x){m.textContent='Couldn’t use that image. Try a PNG or JPG.';m.style.color='var(--red)'}});
+  $('logos').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)setCfg({teams:teams().map(t=>t.id===b.dataset.rm?{id:t.id,name:t.name}:t)})});
+  $('clrB').onclick=clearScores;
+  const ann=st=>{const w=$('winS').value,u=$('runS').value,m=$('annM');
+    if(st>0&&w===u){m.textContent='Pick two different teams.';m.style.color='var(--red)';return}
+    setCfg({ann:{w,r:u,stage:st},hidden:st>0?false:cfg?.hidden})};
+  $('winS').onchange=$('runS').onchange=()=>setCfg({ann:{w:$('winS').value,r:$('runS').value,stage:cfg?.ann?.stage||0}});
+  $('a1').onclick=()=>ann(1);$('a2').onclick=()=>ann(2);$('a0').onclick=()=>ann(0);
+}
+let clrArmed=0;
+async function clearScores(){
+  const b=$('clrB'),m=$('clrM');
+  if(Date.now()-clrArmed>5000){clrArmed=Date.now();b.classList.add('armed');b.textContent='Tap again to delete all scores';setTimeout(()=>{if($('clrB')){$('clrB').classList.remove('armed');$('clrB').textContent='Clear all scores'}},5000);return}
+  clrArmed=0;b.disabled=true;m.textContent='Clearing…';m.style.color='';
+  try{const snap=await db.collection('scores').get();
+    for(let i=0;i<snap.docs.length;i+=400){const w=db.batch();snap.docs.slice(i,i+400).forEach(d=>w.delete(d.ref));await w.commit()}
+    m.textContent='All scores cleared';m.style.color='var(--ok)'}
+  catch(x){b.disabled=false;m.textContent='Couldn’t clear: only the organiser account can do this.';m.style.color='var(--red)'}
+}
+async function toLogo(file){
+  const url=URL.createObjectURL(file),img=new Image();
+  try{await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url})}finally{setTimeout(()=>URL.revokeObjectURL(url),0)}
+  const S=160,c=document.createElement('canvas');c.width=c.height=S;
+  const w=img.naturalWidth||S,h=img.naturalHeight||S,m=Math.min(w,h);
+  c.getContext('2d').drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,S,S);
+  let d=c.toDataURL('image/webp',0.85);
+  if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');
+  if(d.length>150000)d=c.toDataURL('image/jpeg',0.85);
+  return d;
 }
 async function setCfg(p){
   if(!cfgLive){err='Still loading the latest settings. Try again in a moment.';render();err='';return}
@@ -282,8 +365,9 @@ async function setCfg(p){
 function alertMsg(t){const m=$('teamsM');if(m){m.textContent=t;m.style.color='var(--red)'}}
 async function saveTeams(){
   const names=$('teamsI').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,40);
-  const old=teams();
-  const list=names.map((n,i)=>({id:old[i]?.id||('t'+Date.now().toString(36)+i),name:n.slice(0,60)}));
+  const old=teams(),used=new Set(),pick=names.map(n=>{const o=old.find(o=>o.name===n.slice(0,60)&&!used.has(o.id));if(o)used.add(o.id);return o});
+  names.forEach((n,i)=>{if(!pick[i]&&old[i]&&!used.has(old[i].id)){pick[i]=old[i];used.add(old[i].id)}});
+  const list=names.map((n,i)=>{const o=pick[i];return {id:o?.id||('t'+Date.now().toString(36)+i),name:n.slice(0,60),...(o?.logo?{logo:o.logo}:{})}});
   const cur=list.some(t=>t.id===cfg?.current)?cfg.current:(list[0]?.id||null);
   await setCfg({teams:list,current:cur});
   const m=$('teamsM');if(m&&!m.textContent){m.textContent='Saved';m.style.color='var(--ok)'}
@@ -317,14 +401,14 @@ function start(data){
         if(!$('chips')||!st.me)judgeShell();
         else{ if(cfg&&cfg.current!==prevCur&&!st.dirty){st.pick=cfg.current;loadDraft();renderCard()} renderChips(); }
       }else if(v==='screen')renderScreen();
-      else if(!document.activeElement||document.activeElement.id!=='teamsI')renderSetup();
+      else if(!['teamsI','winS','runS'].includes(document.activeElement?.id))renderSetup();
     },e=>{err='Couldn’t load the scoreboard: '+(e?.message||'check the Firestore rules');render()});
     db.collection('scores').onSnapshot(s=>{
       scores=s.docs.map(x=>x.data());
       const v=view();
       if(v==='judge'){ if(!st.dirty&&$('card')){loadDraft();renderCard()} renderChips(); }
       else if(v==='screen')renderScreen();
-      else if(!document.activeElement||document.activeElement.id!=='teamsI')renderSetup();
+      else if(!['teamsI','winS','runS'].includes(document.activeElement?.id))renderSetup();
     },()=>{});
   });
 }
