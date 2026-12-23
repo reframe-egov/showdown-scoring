@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hackathon showdown scoring</title>
+<meta name="description" content="A live judging tool for a hackathon showdown. Judges score each team on four weighted criteria from their phones, and a big-screen view shows a live leaderboard. An organiser setup view manages the team list, the team now presenting and whether scores are hidden. Yellow and black scoreboard, like a live results board.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0e0e;--panel:#1a1a1a;--line:#2e2e2e;--ink:#f5f5f0;--mute:#a3a39a;--y:#ffd400;--red:#ff5a4e;--ok:#7be38a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel);font-weight:700}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+input,textarea{width:100%;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+a{color:var(--y)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.muted{color:var(--mute)}
+.yb{background:var(--y);color:#0e0e0e}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+</head>
+<body>
+
+<style>
+header.top{border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;margin-right:auto}
+.mark i{width:22px;height:22px;background:var(--y);border-radius:5px;display:block}
+nav.views{display:flex;gap:4px}
+nav.views a{color:var(--mute);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:700;font-size:14px}
+nav.views a.on{background:var(--y);color:#0e0e0e}
+#status{font-size:13px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="mark"><i></i>Health Campaign Hackathon · Showdown</div>
+  <nav class="views"><a href="#judge" id="nv-judge">Judge</a><a href="#screen" id="nv-screen">Main screen</a><a href="#setup" id="nv-setup">Setup</a></nav>
+</div></header>
+
+<style>
+main{padding:20px 0 60px}
+.note{padding:12px 14px;border-radius:10px;background:var(--panel);border-left:4px solid var(--y)}
+/* judge */
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.chip{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;font-size:15px}
+.chip.on{background:var(--y);color:#0e0e0e;border-color:var(--y)}
+.chip .live{font-size:11px;font-weight:800;letter-spacing:0;padding:2px 6px;border-radius:99px;background:var(--red);color:#fff}
+.chip .tick{color:var(--ok)}.chip.on .tick{color:#0e0e0e}
+.teamhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:18px 0 12px;flex-wrap:wrap}
+.teamhead h2{font-size:clamp(28px,7vw,44px)}
+.total{font-size:44px;font-weight:900;color:var(--y);line-height:1}
+.total small{font-size:15px;color:var(--mute);font-weight:500}
+.crit{background:var(--panel);border-radius:14px;padding:16px;margin-bottom:12px}
+.crit h3{font-size:18px;display:flex;justify-content:space-between;gap:10px}
+.crit h3 span{color:var(--y);flex:none}
+.crit p.q{margin:6px 0 12px;color:var(--mute);font-size:15px}
+.pts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pts button{min-height:56px;font-size:22px;font-weight:900;background:#0e0e0e;border:1px solid var(--line)}
+.pts button.on{background:var(--y);color:#0e0e0e;border-color:var(--y)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+details{margin-top:10px;font-size:14px}
+details summary{cursor:pointer;color:var(--mute);min-height:32px}
+details dl{margin:6px 0 0;display:grid;gap:8px}
+details dt{font-weight:800}details dd{margin:0;color:var(--mute)}
+.flag{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:14px;padding:16px;margin-bottom:12px;cursor:pointer}
+.flag input{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--red)}
+.flag.on{outline:2px solid var(--red)}
+.submit{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:20px 0 12px;display:flex;gap:10px;align-items:center}
+.submit button{flex:1;min-height:56px;font-size:18px}
+.submit button:disabled{opacity:.45;cursor:not-allowed}
+.saved{color:var(--ok);font-weight:700;font-size:14px}
+</style>
+<main id="v-judge" class="wrap" hidden></main>
+
+<style>
+/* screen */
+#v-screen{padding:24px 0}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--y);color:#0e0e0e;border-radius:18px;padding:22px 26px;margin-bottom:22px}
+.now small{font-weight:700;font-size:15px}
+.now h2{font-size:clamp(32px,5vw,64px)}
+.now .cnt{font-size:clamp(28px,4vw,52px);font-weight:900;text-align:right;line-height:1}
+.now .cnt small{display:block;font-size:14px}
+.board{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) 110px;gap:16px;align-items:center;background:var(--panel);border-radius:14px;padding:14px 18px}
+.row .rk{font-size:34px;font-weight:900;color:var(--mute)}
+.row.first{outline:3px solid var(--y)}
+.row.first .rk{color:var(--y)}
+.row .nm{font-size:clamp(20px,2.4vw,30px);font-weight:800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .bar{height:12px;border-radius:99px;background:#0e0e0e;margin-top:8px;overflow:hidden}
+.row .bar i{display:block;height:100%;background:var(--y);border-radius:99px;transition:width .6s}
+.row .sub{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
+.row .sc{font-size:clamp(28px,3.4vw,44px);font-weight:900;text-align:right;line-height:1}
+.row .sc small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.badge{font-size:12px;font-weight:800;padding:3px 8px;border-radius:99px;background:var(--red);color:#fff}
+.badge.y{background:var(--y);color:#0e0e0e}
+.dots{display:flex;gap:5px;margin-top:8px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#0e0e0e;border:1px solid var(--line)}
+.dots i.f{background:var(--y);border-color:var(--y)}
+@media(max-width:600px){.row{grid-template-columns:36px minmax(0,1fr) 72px;gap:10px;padding:12px}.row .rk{font-size:24px}}
+</style>
+<section id="v-screen" class="wrap" hidden></section>
+
+<style>
+/* setup */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{background:var(--panel);border-radius:14px;padding:18px}
+.card h2{font-size:22px;margin-bottom:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{background:#0e0e0e;border:1px solid var(--line)}
+.btns button.on{background:var(--y);color:#0e0e0e;border-color:var(--y)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.fl{color:var(--red);font-weight:800}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+<section id="v-setup" class="wrap" hidden style="padding:24px 16px 60px"></section>
+
+<script>
+{
+const C=[
+ {id:'c0',n:'Innovation & creative thinking',w:25,q:'Is the approach fresh, and does it use AI and automation only where they add value?',hi:'A fresh take that goes beyond existing HCM reports and tools. AI or automation does real work that would otherwise be manual.',lo:'Re-implements an existing report or feature. AI is added for show.'},
+ {id:'c1',n:'Problem fit',w:30,q:'Does it solve a real campaign problem for a clear field or programme user?',hi:'Names a specific user and a pain point from real campaigns. Fits how field or programme staff actually work, and handles messy real data.',lo:'No clear user, or the problem is assumed. Works only on clean or synthetic data.'},
+ {id:'c2',n:'Working, complete solution',w:25,q:'Does it run end to end on sandbox data, with its gaps and roadmap stated and a clear story behind it?',hi:'The live demo runs end to end on sandbox data. Honest about what is missing and what comes next. Pitch follows Problem → Approach → Solution → Impact, with steady commits over the days.',lo:'Doesn’t run, or uses mock data or screenshots only. A fragment with the gaps not stated. Unclear story, or everything pushed at the last minute.'},
+ {id:'c4',n:'Technical soundness, security & privacy',w:20,q:'Is it built on HCM APIs, does it use only the minimum aggregated data, and is it free of secrets in the repo and row-level data?',hi:'Uses HCM APIs and services, not a side copy of the data. Credentials kept out of the repo. Shows only minimum aggregated data, and would scale to a national campaign.',lo:'Standalone build that bypasses HCM. Secrets in the repo, row-level or personal data dumps, or joins that could identify individuals.'}
+];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const jkey=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'judge';
+const tot=d=>C.every(c=>d?.s?.[c.id])?C.reduce((a,c)=>a+d.s[c.id]/4*c.w,0):null;
+const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1);
+
+let user=null,db=null,cfg=null,scores=[],cfgLive=false,err='';
+let st={me:ls.get('hk-judge')||'',pick:null,draft:{s:{},flag:false,note:''},dirty:false,savedAt:0};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({pick:st.pick,draft:st.draft,dirty:st.dirty}));
+
+const view=()=>{const h=location.hash.slice(1);return ['screen','setup'].includes(h)?h:'judge'};
+const teams=()=>cfg?.teams||[];
+const teamName=id=>teams().find(t=>t.id===id)?.name||'Team';
+const judges=()=>[...new Set(scores.map(d=>d.judge))].sort();
+
+function agg(){
+  return teams().map(t=>{
+    const ds=scores.filter(d=>d.team===t.id),done=ds.filter(d=>tot(d)!=null);
+    const avg=done.length?done.reduce((a,d)=>a+tot(d),0)/done.length:null;
+    const per=C.map(c=>done.length?done.reduce((a,d)=>a+d.s[c.id],0)/done.length:null);
+    return {...t,avg,n:done.length,per,flag:ds.some(d=>d.flag)};
+  });
+}
+function ranked(){
+  const a=agg().sort((x,y)=>(y.avg??-1)-(x.avg??-1));
+  if(a[0]?.flag){const i=a.findIndex(t=>!t.flag&&t.avg!=null);if(i>0)a.unshift(a.splice(i,1)[0])}
+  return a;
+}
+function blocker(){
+  if(err)return `<p class="note">${esc(err)}</p>`;
+  if(!db)return `<p class="note">Connecting to the scoreboard…</p>`;
+  if(!cfg)return `<p class="note">No teams yet. An organiser adds them in <a href="#setup">Setup</a>.</p>`;
+  return '';
+}
+
+/* ---------- judge ---------- */
+function myDoc(tid){return scores.find(d=>d.team===tid&&jkey(d.judge)===jkey(st.me))}
+function loadDraft(){
+  const d=myDoc(st.pick);
+  st.draft=d?{s:{...d.s},flag:!!d.flag,note:d.note||''}:{s:{},flag:false,note:''};
+  st.dirty=false;
+}
+function judgeShell(){
+  const v=$('v-judge');
+  const b=blocker();
+  if(!st.me){
+    v.innerHTML=`<h2 style="font-size:32px;margin:10px 0 8px">Judge scoring</h2><p class="muted">Enter your name once. It labels your scores so the organisers can see each judge’s card.</p>
+    <form id="nameF"><input id="nameI" placeholder="Your name" autocomplete="name" required><div style="height:10px"></div><button class="yb" style="width:100%">Start scoring</button></form>`;
+    $('nameF').addEventListener('submit',e=>{e.preventDefault();const n=$('nameI').value.trim();if(!n)return;st.me=n;ls.set('hk-judge',n);loadDraft();judgeShell()});
+    return;
+  }
+  if(b){v.innerHTML=`<div class="who"><span>Judging as <b>${esc(st.me)}</b></span></div>`+b;return}
+  if(!st.pick||!teams().some(t=>t.id===st.pick)){st.pick=cfg.current||teams()[0]?.id;loadDraft()}
+  v.innerHTML=`<div class="who"><span>Judging as <b>${esc(st.me)}</b></span><button id="chg" style="min-height:36px;font-size:13px">Change name</button></div>
+  <div class="chips" id="chips"></div><div id="card"></div>`;
+  $('chg').onclick=()=>{st.me='';ls.set('hk-judge','');judgeShell()};
+  $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;
+    if(st.dirty&&b.dataset.t!==st.pick&&!confirmLeave())return;
+    st.pick=b.dataset.t;loadDraft();renderChips();renderCard();});
+  renderChips();renderCard();
+}
+let leaveArmed=0;
+function confirmLeave(){ // two taps instead of confirm()
+  if(Date.now()-leaveArmed<4000)return true;
+  leaveArmed=Date.now();const s=$('saveMsg');if(s){s.textContent='Unsaved scores. Tap the team again to leave.';s.style.color='var(--red)'}
+  return false;
+}
+function renderChips(){
+  const el=$('chips');if(!el)return;
+  el.innerHTML=teams().map(t=>`<button class="chip ${t.id===st.pick?'on':''}" data-t="${esc(t.id)}">${myDoc(t.id)?'<span class="tick">✓</span>':''}${esc(t.name)}${t.id===cfg.current?'<span class="live">LIVE</span>':''}</button>`).join('');
+  el.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function renderCard(){
+  const el=$('card');if(!el)return;
+  const d=st.draft,t=tot(d),done=myDoc(st.pick);
+  el.innerHTML=`<div class="teamhead"><h2>${esc(teamName(st.pick))}</h2><div class="total">${t==null?'–':f1(t)}<small> / 100</small></div></div>
+  ${C.map(c=>`<div class="crit"><h3>${esc(c.n)}<span>${c.w}%</span></h3><p class="q">${esc(c.q)}</p>
+    <div class="pts">${[1,2,3,4].map(n=>`<button data-c="${c.id}" data-n="${n}" class="${d.s[c.id]===n?'on':''}" aria-label="${esc(c.n)}: ${n}">${n}</button>`).join('')}</div>
+    <div class="ends"><span>1 Weak</span><span>4 Strong</span></div>
+    <details><summary>What strong and weak look like</summary><dl><dt>4 · Strong</dt><dd>${esc(c.hi)}</dd><dt>1 · Weak</dt><dd>${esc(c.lo)}</dd></dl></details></div>`).join('')}
+  <textarea id="noteI" rows="2" placeholder="Note for the judges’ discussion (optional)">${esc(d.note)}</textarea>
+  <div class="submit"><button class="yb" id="saveB" ${t==null?'disabled':''}>${done&&!st.dirty?'Saved · update':'Submit score'}</button><span id="saveMsg" class="saved">${st.savedAt&&!st.dirty&&done?'Saved ✓':(t==null?'Score all 4 to submit':'')}</span></div>`;
+  el.querySelectorAll('.pts button').forEach(b=>b.onclick=()=>{d.s[b.dataset.c]=+b.dataset.n;st.dirty=true;renderCard()});
+  $('noteI').oninput=e=>{d.note=e.target.value;st.dirty=true};
+  $('saveB').onclick=save;
+}
+async function save(){
+  const b=$('saveB'),m=$('saveMsg');if(tot(st.draft)==null)return;
+  b.disabled=true;m.textContent='Saving…';m.style.color='';
+  try{
+    await db.doc('scores/'+jkey(st.me)+'__'+st.pick).set({judge:st.me,team:st.pick,s:st.draft.s,flag:false,note:st.draft.note.slice(0,500),at:Date.now()});
+    st.dirty=false;st.savedAt=Date.now();renderChips();renderCard();
+  }catch(e){b.disabled=false;m.textContent='Couldn’t save. Check your connection and try again.';m.style.color='var(--red)'}
+}
+
+/* ---------- screen ---------- */
+function renderScreen(){
+  const v=$('v-screen'),b=blocker();
+  if(b){v.innerHTML=b;return}
+  const r=ranked(),J=judges().length,cur=r.find(t=>t.id===cfg.current);
+  const head=cur?`<div class="now"><div><small>Now presenting</small><h2>${esc(cur.name)}</h2></div><div class="cnt">${cur.n}${J?` / ${J}`:''}<small>scorecards in</small></div></div>`:'';
+  if(cfg.hidden){
+    v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Scorecards <span class="muted" style="font-size:16px;font-weight:500">· scores hidden until the reveal</span></h2><div class="board">${teams().map(t=>{const a=r.find(x=>x.id===t.id);return `<div class="row"><div class="rk">·</div><div><div class="nm">${esc(t.name)}</div><div class="dots">${Array.from({length:Math.max(J,1)},(_,i)=>`<i class="${i<a.n?'f':''}"></i>`).join('')}</div></div><div class="sc">${a.n}<small>judges</small></div></div>`}).join('')}</div>`;
+    return;
+  }
+  let rank=0;
+  v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Leaderboard</h2><div class="board">${r.map(t=>{if(t.avg!=null)rank++;return `<div class="row ${rank===1&&t.avg!=null&&!t.flag?'first':''}">
+    <div class="rk">${t.avg==null?'·':rank}</div>
+    <div><div class="nm">${esc(t.name)}${t.flag?'<span class="badge">Security flag · can’t place first</span>':''}${t.id===cfg.current?'<span class="badge y">Live</span>':''}</div>
+    <div class="bar"><i style="width:${t.avg??0}%"></i></div>
+    <div class="sub">${C.map((c,i)=>`<span>${esc(c.n.split(/[ ,&]/)[0])} ${t.per[i]==null?'–':t.per[i].toFixed(1)}</span>`).join('')}<span>${t.n} judge${t.n===1?'':'s'}</span></div></div>
+    <div class="sc">${f1(t.avg)}<small>/ 100</small></div></div>`}).join('')}</div>`;
+}
+
+/* ---------- setup ---------- */
+function renderSetup(){
+  const v=$('v-setup');
+  if(!db||err){v.innerHTML=blocker();return}
+  if(!user){v.innerHTML=`<div class="card" style="max-width:520px"><h2>Organiser sign-in</h2><p class="muted">Only the organiser can change teams, who’s presenting and the reveal. Judges and the main screen don’t need to sign in.</p><button class="yb" id="inB">Sign in with Google</button> <span id="teamsM" class="muted" style="font-size:14px"></span></div>`;
+    $('inB').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>alertMsg('Sign-in failed: '+(e?.message||'')));return}
+  const T=teams(),J=judges(),r=agg();
+  v.innerHTML=`<div class="grid2">
+  <div class="card"><h2>Teams</h2><p class="muted" style="margin:0 0 10px;font-size:14px">One team per line, in presenting order. Renaming keeps a team’s scores; deleting a line drops that team from the board.</p>
+    <textarea id="teamsI" rows="10">${esc(T.map(t=>t.name).join('\n'))}</textarea><div style="height:10px"></div>
+    <button class="yb" id="teamsB">Save teams</button> <span id="teamsM" class="muted" style="font-size:14px"></span></div>
+  <div class="card"><h2>Now presenting</h2><div class="btns" id="curB">${T.map(t=>`<button data-t="${esc(t.id)}" class="${t.id===cfg?.current?'on':''}">${esc(t.name)}</button>`).join('')||'<span class="muted">Add teams first.</span>'}</div>
+    <h2 style="margin-top:22px">Main screen</h2><div class="btns"><button id="hideB" class="${cfg?.hidden?'on':''}">${cfg?.hidden?'Scores hidden · tap to reveal':'Scores showing · tap to hide'}</button></div>
+    <p class="muted" style="font-size:14px">Hide scores while teams present so judges aren’t swayed, then reveal at the end. Judges’ phones open on the live team.</p>
+    <p class="muted" style="font-size:14px">Judge link: this page’s address with <b>#judge</b>. Main screen: <b>#screen</b>.</p><p class="muted" style="font-size:13px">Signed in as ${esc(user.email)} · <a href="#setup" id="outB">Sign out</a></p></div></div>
+  <div class="card" style="margin-top:20px"><h2>Every judge’s scorecard</h2><p class="muted" style="font-size:14px;margin:0 0 10px">Totals out of 100 for the judges’ discussion.</p>
+  <div class="scroll"><table><thead><tr><th>Team</th>${J.map(j=>`<th>${esc(j)}</th>`).join('')}<th>Average</th></tr></thead><tbody>
+  ${r.map(t=>`<tr><td>${esc(t.name)}</td>${J.map(j=>{const d=scores.find(x=>x.team===t.id&&x.judge===j);return `<td class="${d?.flag?'fl':''}" title="${esc(d?.note||'')}">${d?f1(tot(d)):'–'}${d?.flag?' ⚑':''}</td>`}).join('')}<td><b>${f1(t.avg)}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  ${scores.some(d=>d.note)?`<h3 style="margin:18px 0 8px;font-size:16px">Judges’ notes</h3>${scores.filter(d=>d.note).map(d=>`<p style="margin:0 0 8px;font-size:14px"><b>${esc(teamName(d.team))}</b> · ${esc(d.judge)}: <span class="muted">${esc(d.note)}</span></p>`).join('')}`:''}</div>`;
+  $('teamsB').onclick=saveTeams;
+  $('outB').onclick=e=>{e.preventDefault();firebase.auth().signOut()};
+  $('curB').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setCfg({current:b.dataset.t})};
+  $('hideB').onclick=()=>setCfg({hidden:!cfg?.hidden});
+}
+async function setCfg(p){
+  if(!cfgLive){err='Still loading the latest settings. Try again in a moment.';render();err='';return}
+  try{await db.doc('config/main').set({...(cfg||{teams:[],current:null,hidden:false}),...p})}
+  catch(e){alertMsg('Not allowed: this Google account isn’t the organiser account set in the Firestore rules.')}
+}
+function alertMsg(t){const m=$('teamsM');if(m){m.textContent=t;m.style.color='var(--red)'}}
+async function saveTeams(){
+  const names=$('teamsI').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,40);
+  const old=teams();
+  const list=names.map((n,i)=>({id:old[i]?.id||('t'+Date.now().toString(36)+i),name:n.slice(0,60)}));
+  const cur=list.some(t=>t.id===cfg?.current)?cfg.current:(list[0]?.id||null);
+  await setCfg({teams:list,current:cur});
+  const m=$('teamsM');if(m&&!m.textContent){m.textContent='Saved';m.style.color='var(--ok)'}
+}
+
+/* ---------- routing & data ---------- */
+function render(){
+  const v=view();
+  for(const k of ['judge','screen','setup']){$('v-'+k).hidden=k!==v;$('nv-'+k).classList.toggle('on',k===v)}
+  if(v==='judge')judgeShell();else if(v==='screen')renderScreen();else renderSetup();
+}
+addEventListener('hashchange',render);
+
+function start(data){
+  if(data?.draft){st.pick=data.pick;st.draft=data.draft;st.dirty=data.dirty}
+  render();
+  const timer=setTimeout(()=>{if(!cfgLive&&!err){err='Can’t reach the scoreboard. Check your connection; the page keeps trying.';render();err=''}},10000);
+  Promise.resolve().then(()=>{
+    if(!window.firebase||!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.projectId||FIREBASE_CONFIG.projectId.startsWith('PASTE')){err='Scoreboard not configured yet: add your Firebase config to firebase-config.js.';render();return}
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db=firebase.firestore();
+    firebase.auth().onAuthStateChanged(u=>{user=u;if(view()==='setup')renderSetup()});
+    render();
+    db.doc('config/main').onSnapshot(s=>{
+      if(!s.metadata?.fromCache)cfgLive=true;
+      clearTimeout(timer);
+      const prevCur=cfg?.current;
+      cfg=s.exists?s.data():(s.metadata?.fromCache?cfg:null);
+      const v=view();
+      if(v==='judge'){
+        if(!$('chips')||!st.me)judgeShell();
+        else{ if(cfg&&cfg.current!==prevCur&&!st.dirty){st.pick=cfg.current;loadDraft();renderCard()} renderChips(); }
+      }else if(v==='screen')renderScreen();
+      else if(!document.activeElement||document.activeElement.id!=='teamsI')renderSetup();
+    },e=>{err='Couldn’t load the scoreboard: '+(e?.message||'check the Firestore rules');render()});
+    db.collection('scores').onSnapshot(s=>{
+      scores=s.docs.map(x=>x.data());
+      const v=view();
+      if(v==='judge'){ if(!st.dirty&&$('card')){loadDraft();renderCard()} renderChips(); }
+      else if(v==='screen')renderScreen();
+      else if(!document.activeElement||document.activeElement.id!=='teamsI')renderSetup();
+    },()=>{});
+  });
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>

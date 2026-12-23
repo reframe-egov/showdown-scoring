@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Teams, who's presenting, hide/reveal: everyone reads, only the organiser writes.
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.token.email == "karthikeyan.gopinathan@egovernments.org";
+    }
+    // Judge scorecards: no login. Anyone with the link can submit; shape is checked.
+    match /scores/{id} {
+      allow read: if true;
+      allow delete: if request.auth != null
+        && request.auth.token.email == "karthikeyan.gopinathan@egovernments.org";
+      allow create, update: if request.resource.data.keys().hasOnly(['judge','team','s','flag','note','at'])
+        && request.resource.data.judge is string && request.resource.data.judge.size() <= 60
+        && request.resource.data.team is string && request.resource.data.team.size() <= 40
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.s is map && request.resource.data.s.size() <= 8;
+    }
+  }
+}
