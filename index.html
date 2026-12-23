@@ -10,6 +10,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0e0e0e;--panel:#1a1a1a;--line:#2e2e2e;--ink:#f5f5f0;--mute:#a3a39a;--y:#ffd400;--red:#ff5a4e;--ok:#7be38a}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -28,6 +29,7 @@ a{color:var(--y)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="firebase-config.js"></script>
 </head>
 <body>
@@ -44,7 +46,7 @@ nav.views a.on{background:var(--y);color:#0e0e0e}
 </style>
 <header class="top"><div class="wrap">
   <div class="mark"><i></i>Health Campaign Hackathon · Showdown</div>
-  <nav class="views"><a href="#judge" id="nv-judge">Judge</a><a href="#screen" id="nv-screen">Main screen</a><a href="#setup" id="nv-setup">Setup</a></nav>
+  <nav class="views"><a href="#judge" id="nv-judge">Judge</a><a href="#screen" id="nv-screen">Main screen</a><a href="#vote" id="nv-vote">Audience vote</a><a href="#setup" id="nv-setup">Setup</a></nav>
 </div></header>
 
 <style>
@@ -147,6 +149,22 @@ td.fl{color:var(--red);font-weight:800}
 pre,.scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}}
 </style>
+<style>
+/* audience */
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.vbtn{display:grid;justify-items:center;gap:8px;padding:16px 10px;min-height:120px;border:2px solid var(--line);background:var(--panel);border-radius:14px;font-size:16px}
+.vbtn.on{border-color:var(--y);background:#2a2600}
+.vbtn .lg{width:56px;height:56px}
+.vbar{display:flex;align-items:center;gap:18px;background:var(--panel);border-radius:14px;padding:14px 18px;margin-bottom:18px}
+.vbar .qr{background:#fff;padding:8px;border-radius:10px;flex:none}
+.vbar .qr img,.vbar .qr canvas{display:block;width:120px;height:120px}
+.vbar b{font-size:clamp(20px,2.4vw,30px);display:block;line-height:1.1}
+.aud{background:var(--panel);border:2px dashed var(--y)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px}
+.pair .prize h2{font-size:clamp(28px,4vw,52px)}
+</style>
+<section id="v-vote" class="wrap" hidden style="padding:24px 16px 60px;max-width:760px"></section>
+
 <section id="v-setup" class="wrap" hidden style="padding:24px 16px 60px"></section>
 
 <script>
@@ -166,12 +184,12 @@ const logo=(t,c='')=>{const u=t?.logo;return typeof u==='string'&&/^data:image\/
 const teamOf=id=>teams().find(t=>t.id===id);
 const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1);
 
-let user=null,db=null,cfg=null,scores=[],cfgLive=false,err='';
+let user=null,db=null,cfg=null,scores=[],votes=[],cfgLive=false,err='';
 let st={me:ls.get('hk-judge')||'',pick:null,draft:{s:{},flag:false,note:''},dirty:false,savedAt:0};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({pick:st.pick,draft:st.draft,dirty:st.dirty}));
 
-const view=()=>{const h=location.hash.slice(1);return ['screen','setup'].includes(h)?h:'judge'};
+const view=()=>{const h=location.hash.slice(1);return ['screen','setup','vote'].includes(h)?h:'judge'};
 const teams=()=>cfg?.teams||[];
 const teamName=id=>teams().find(t=>t.id===id)?.name||'Team';
 const judges=()=>[...new Set(scores.map(d=>d.judge))].sort();
@@ -256,35 +274,68 @@ async function save(){
   }catch(e){b.disabled=false;m.textContent='Couldn’t save. Check your connection and try again.';m.style.color='var(--red)'}
 }
 
+/* ---------- audience vote ---------- */
+const voter=(()=>{let id=ls.get('hk-voter');if(!id){id='v'+Math.random().toString(36).slice(2)+Date.now().toString(36);ls.set('hk-voter',id)}return id})();
+const vcount=id=>votes.filter(x=>x.team===id).length;
+const audTop=()=>teams().map(t=>({...t,v:vcount(t.id)})).sort((a,b)=>b.v-a.v)[0];
+let vpick=null,vmsg='';
+function renderVote(){
+  const v=$('v-vote'),b=blocker();
+  if(b){v.innerHTML=b;return}
+  const mine=votes.find(x=>x.id===voter)?.team;
+  if(vpick==null)vpick=mine||null;
+  const open=!!cfg.voteOpen;
+  v.innerHTML=`<h2 style="font-size:clamp(28px,7vw,40px)">Audience favourite</h2>
+  <p class="muted">${open?'Tap the team you liked most, then vote. You can change your vote until voting closes.':'Voting is closed right now.'}</p>
+  ${mine?`<p class="note">You voted for <b>${esc(teamName(mine))}</b>.</p>`:''}
+  <div class="vlist">${teams().map(t=>`<button class="vbtn ${t.id===vpick?'on':''}" data-t="${esc(t.id)}" ${open?'':'disabled'}>${logo(t)}<span>${esc(t.name)}</span></button>`).join('')}</div>
+  ${open?`<button class="yb" id="voteB" style="width:100%;min-height:56px;font-size:18px" ${!vpick||vpick===mine?'disabled':''}>${vpick?`Vote for ${esc(teamName(vpick))}`:'Pick a team'}</button>`:''}
+  <p id="voteM" class="saved">${esc(vmsg)}</p>`;
+  v.querySelector('.vlist').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||b.disabled)return;vpick=b.dataset.t;vmsg='';renderVote()};
+  const vb=$('voteB');if(vb)vb.onclick=async()=>{vb.disabled=true;
+    try{await db.doc('votes/'+voter).set({team:vpick,at:Date.now()});vmsg='Vote counted ✓'}
+    catch(e){vmsg='Couldn’t vote. Voting may have closed.'}
+    renderVote()};
+}
+
 /* ---------- screen ---------- */
 function renderScreen(){
   const v=$('v-screen'),b=blocker();
   if(b){v.innerHTML=b;return}
   const r=ranked(),J=judges().length,cur=r.find(t=>t.id===cfg.current);
   const A=cfg.ann;
-  if(A?.stage>0){
+  if(A?.stage>0||A?.aud){
     const W=r.find(t=>t.id===A.w),U=r.find(t=>t.id===A.r);
-    const card=(t,cls,lbl)=>t?`<div class="prize ${cls}"><div class="lbl">${lbl}</div>${logo(t)}<h2>${esc(t.name)}</h2>${t.avg!=null?`<span class="pts">${f1(t.avg)} / 100</span>`:''}</div>`:'';
+    const card=(t,cls,lbl,pts)=>t?`<div class="prize ${cls}"><div class="lbl">${lbl}</div>${logo(t)}<h2>${esc(t.name)}</h2>${pts??(t.avg!=null?`<span class="pts">${f1(t.avg)} / 100</span>`:'')}</div>`:'';
+    const AT=teams().find(t=>t.id===A.a)||audTop(),av=AT?vcount(AT.id):0;
+    const audC=A.aud&&AT?card(AT,'aud','❤ Audience favourite',`<span class="pts">${av} vote${av===1?'':'s'}</span>`):'';
     const cols=['#ffd400','#ffffff','#ff5a4e','#7be38a','#ffd400'];
-    const conf=A.stage>1?`<div class="conf" aria-hidden="true">${Array.from({length:70},(_,i)=>`<i style="left:${(i*137)%100}%;background:${cols[i%5]};animation-duration:${3+(i%7)*0.6}s;animation-delay:${-(i%11)*0.5}s"></i>`).join('')}</div>`:'';
+    const conf=A.stage>1||A.aud?`<div class="conf" aria-hidden="true">${Array.from({length:70},(_,i)=>`<i style="left:${(i*137)%100}%;background:${cols[i%5]};animation-duration:${3+(i%7)*0.6}s;animation-delay:${-(i%11)*0.5}s"></i>`).join('')}</div>`:'';
     v.innerHTML=`<div class="ann">${conf}<div class="kick">Health Campaign Hackathon · Results</div>
-      ${A.stage>1?card(W,'win','🏆 Winner'):'<div class="wait">And the winner is…</div>'}
-      ${card(U,'run','Runner-up')}</div>`;
+      ${A.stage>1?card(W,'win','🏆 Winner'):A.stage>0?'<div class="wait">And the winner is…</div>':''}
+      <div class="pair">${A.stage>0?card(U,'run','Runner-up'):''}${audC}</div></div>`;
     return;
   }
-  const head=cur?`<div class="now">${logo(cur,'s96')}<div><small>Now presenting</small><h2>${esc(cur.name)}</h2></div><div class="cnt">${cur.n}${J?` / ${J}`:''}<small>scorecards in</small></div></div>`:'';
+  const vurl=location.href.split('#')[0]+'#vote';
+  const vbar=cfg.voteOpen?`<div class="vbar"><div class="qr" id="qr"></div><div><span class="muted">Audience vote is open</span><b>Scan to pick your favourite</b><span class="muted">${votes.length} vote${votes.length===1?'':'s'} so far</span></div></div>`:'';
+  const done=scores.filter(d=>tot(d)!=null).length,need=J*teams().length;
+  const idle=cfg.done?`<div class="now"><span class="lg s96">⚖</span><div><small>All teams have presented</small><h2>Judges Judging Judiciously</h2></div><div class="cnt">${done}${need?` / ${need}`:''}<small>scorecards in</small></div></div>`
+    :`<div class="now"><span class="lg s96">▶</span><div><small>Showdown</small><h2>Get your Demos on!</h2></div><div class="cnt">${teams().length}<small>teams</small></div></div>`;
+  const head=vbar+(cur?`<div class="now">${logo(cur,'s96')}<div><small>Now presenting</small><h2>${esc(cur.name)}</h2></div><div class="cnt">${cur.n}${J?` / ${J}`:''}<small>scorecards in</small></div></div>`:idle);
   if(cfg.hidden){
     v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Scorecards <span class="muted" style="font-size:16px;font-weight:500">· scores hidden until the reveal</span></h2><div class="board">${teams().map(t=>{const a=r.find(x=>x.id===t.id);return `<div class="row"><div class="rk">·</div><div><div class="nm">${logo(t)}${esc(t.name)}</div><div class="dots">${Array.from({length:Math.max(J,1)},(_,i)=>`<i class="${i<a.n?'f':''}"></i>`).join('')}</div></div><div class="sc">${a.n}<small>judges</small></div></div>`}).join('')}</div>`;
-    return;
+    drawQR(vurl);return;
   }
   let rank=0;
   v.innerHTML=head+`<h2 style="font-size:28px;margin:4px 0 14px">Leaderboard</h2><div class="board">${r.map(t=>{if(t.avg!=null)rank++;return `<div class="row ${rank===1&&t.avg!=null&&!t.flag?'first':''}">
     <div class="rk">${t.avg==null?'·':rank}</div>
     <div><div class="nm">${logo(t)}${esc(t.name)}${t.flag?'<span class="badge">Security flag · can’t place first</span>':''}${t.id===cfg.current?'<span class="badge y">Live</span>':''}</div>
     <div class="bar"><i style="width:${t.avg??0}%"></i></div>
-    <div class="sub">${C.map((c,i)=>`<span>${esc(c.n.split(/[ ,&]/)[0])} ${t.per[i]==null?'–':t.per[i].toFixed(1)}</span>`).join('')}<span>${t.n} judge${t.n===1?'':'s'}</span></div></div>
+    <div class="sub">${C.map((c,i)=>`<span>${esc(c.n.split(/[ ,&]/)[0])} ${t.per[i]==null?'–':t.per[i].toFixed(1)}</span>`).join('')}<span>${t.n} judge${t.n===1?'':'s'}</span><span>${vcount(t.id)} audience vote${vcount(t.id)===1?'':'s'}</span></div></div>
     <div class="sc">${f1(t.avg)}<small>/ 100</small></div></div>`}).join('')}</div>`;
+  drawQR(vurl);
 }
+function drawQR(u){const q=$('qr');if(!q)return;if(window.QRCode){try{new QRCode(q,{text:u,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}else q.innerHTML=`<span style="color:#000;font-size:13px;display:block;width:120px">${esc(u)}</span>`}
 
 /* ---------- setup ---------- */
 function renderSetup(){
@@ -298,7 +349,7 @@ function renderSetup(){
   <div class="card"><h2>Teams</h2><p class="muted" style="margin:0 0 10px;font-size:14px">One team per line, in presenting order. Renaming keeps a team’s scores; deleting a line drops that team from the board.</p>
     <textarea id="teamsI" rows="10">${esc(T.map(t=>t.name).join('\n'))}</textarea><div style="height:10px"></div>
     <button class="yb" id="teamsB">Save teams</button> <span id="teamsM" class="muted" style="font-size:14px"></span></div>
-  <div class="card"><h2>Now presenting</h2><div class="btns" id="curB">${T.map(t=>`<button data-t="${esc(t.id)}" class="${t.id===cfg?.current?'on':''}">${esc(t.name)}</button>`).join('')||'<span class="muted">Add teams first.</span>'}</div>
+  <div class="card"><h2>Now presenting</h2><div class="btns" id="curB">${T.length?`<button data-t="" data-d="0" class="${!cfg?.current&&!cfg?.done?'on':''}">Not started</button>`:''}${T.map(t=>`<button data-t="${esc(t.id)}" class="${t.id===cfg?.current?'on':''}">${esc(t.name)}</button>`).join('')||'<span class="muted">Add teams first.</span>'}${T.length?`<button data-t="" data-d="1" class="${!cfg?.current&&cfg?.done?'on':''}">All done</button>`:''}</div>
     <h2 style="margin-top:22px">Main screen</h2><div class="btns"><button id="hideB" class="${cfg?.hidden?'on':''}">${cfg?.hidden?'Scores hidden · tap to reveal':'Scores showing · tap to hide'}</button></div>
     <p class="muted" style="font-size:14px">Hide scores while teams present so judges aren’t swayed, then reveal at the end. Judges’ phones open on the live team.</p>
     <p class="muted" style="font-size:14px">Judge link: this page’s address with <b>#judge</b>. Main screen: <b>#screen</b>.</p><p class="muted" style="font-size:13px">Signed in as ${esc(user.email)} · <a href="#setup" id="outB">Sign out</a></p></div></div>
@@ -308,12 +359,17 @@ function renderSetup(){
     <p id="logoM" class="muted" style="font-size:14px;margin:8px 0 0"></p></div>
   <div class="card"><h2>Reset scores</h2><p class="muted" style="font-size:14px">Deletes every judge’s scorecard (${scores.length} now). Teams and logos stay. Use it after testing.</p>
     <button class="danger" id="clrB">Clear all scores</button> <span id="clrM" class="muted" style="font-size:14px"></span></div></div>
+  <div class="card" style="margin-top:20px"><h2>Audience vote</h2>
+    <p class="muted" style="font-size:14px;margin:0 0 10px">A separate Audience favourite award; it doesn’t change the judges’ scores. One vote per phone, changeable until you close voting. When open, the main screen shows a QR code. Link: this page with <b>#vote</b>.</p>
+    <div class="btns"><button id="vO" class="${cfg?.voteOpen?'on':''}">${cfg?.voteOpen?'Voting open · tap to close':'Voting closed · tap to open'}</button><button class="danger" id="vC">Clear votes</button></div>
+    <div style="margin-top:10px">${teams().map(t=>({...t,v:vcount(t.id)})).sort((a,b)=>b.v-a.v).map(t=>`<div class="lrow">${logo(t,'s24')}<b>${esc(t.name)}</b><span>${t.v}</span></div>`).join('')}</div>
+    <span id="vM" class="muted" style="font-size:14px">${votes.length} votes in total</span></div>
   <div class="card" style="margin-top:20px"><h2>Announce results</h2>
     <p class="muted" style="font-size:14px;margin:0 0 12px">Pre-filled with the top two by score. Change them if the judges’ discussion lands differently. Then reveal on the main screen: runner-up first, then the winner.</p>
     <div class="grid2" style="gap:12px">
       <label>Winner<select id="winS">${T.map(t=>`<option value="${esc(t.id)}" ${t.id===annW?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label>Runner-up<select id="runS">${T.map(t=>`<option value="${esc(t.id)}" ${t.id===annR?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label></div>
-    <div class="btns" style="margin-top:12px"><button id="a1" class="${cfg?.ann?.stage===1?'on':''}">1 · Reveal runner-up</button><button id="a2" class="${cfg?.ann?.stage===2?'on':''}">2 · Reveal winner</button><button id="a0">Back to leaderboard</button></div>
+    <div class="btns" style="margin-top:12px"><button id="aA" class="${cfg?.ann?.aud?'on':''}">❤ Reveal audience favourite</button><button id="a1" class="${cfg?.ann?.stage===1?'on':''}">1 · Reveal runner-up</button><button id="a2" class="${cfg?.ann?.stage===2?'on':''}">2 · Reveal winner</button><button id="a0">Back to leaderboard</button></div>
     <span id="annM" class="muted" style="font-size:14px"></span></div>
   <div class="card" style="margin-top:20px"><h2>Every judge’s scorecard</h2><p class="muted" style="font-size:14px;margin:0 0 10px">Totals out of 100 for the judges’ discussion.</p>
   <div class="scroll"><table><thead><tr><th>Team</th>${J.map(j=>`<th>${esc(j)}</th>`).join('')}<th>Average</th></tr></thead><tbody>
@@ -322,7 +378,7 @@ function renderSetup(){
   ${scores.some(d=>d.note)?`<h3 style="margin:18px 0 8px;font-size:16px">Judges’ notes</h3>${scores.filter(d=>d.note).map(d=>`<p style="margin:0 0 8px;font-size:14px"><b>${esc(teamName(d.team))}</b> · ${esc(d.judge)}: <span class="muted">${esc(d.note)}</span></p>`).join('')}`:''}</div>`;
   $('teamsB').onclick=saveTeams;
   $('outB').onclick=e=>{e.preventDefault();firebase.auth().signOut()};
-  $('curB').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setCfg({current:b.dataset.t})};
+  $('curB').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setCfg({current:b.dataset.t||null,done:b.dataset.d==='1'})};
   $('hideB').onclick=()=>setCfg({hidden:!cfg?.hidden});
   $('logos').addEventListener('change',async e=>{const i=e.target.closest('input[type=file]');if(!i||!i.files[0])return;
     const m=$('logoM');m.textContent='Uploading…';m.style.color='';
@@ -332,9 +388,22 @@ function renderSetup(){
   $('clrB').onclick=clearScores;
   const ann=st=>{const w=$('winS').value,u=$('runS').value,m=$('annM');
     if(st>0&&w===u){m.textContent='Pick two different teams.';m.style.color='var(--red)';return}
-    setCfg({ann:{w,r:u,stage:st},hidden:st>0?false:cfg?.hidden})};
-  $('winS').onchange=$('runS').onchange=()=>setCfg({ann:{w:$('winS').value,r:$('runS').value,stage:cfg?.ann?.stage||0}});
+    setCfg({ann:{w,r:u,stage:st,aud:st===0?false:!!cfg?.ann?.aud,a:audTop()?.id||null},hidden:st>0?false:cfg?.hidden})};
+  $('winS').onchange=$('runS').onchange=()=>setCfg({ann:{...(cfg?.ann||{}),w:$('winS').value,r:$('runS').value,stage:cfg?.ann?.stage||0}});
+  $('aA').onclick=()=>setCfg({ann:{w:$('winS').value,r:$('runS').value,stage:cfg?.ann?.stage||0,aud:true,a:audTop()?.id||null},voteOpen:false});
+  $('vO').onclick=()=>setCfg({voteOpen:!cfg?.voteOpen});
+  $('vC').onclick=()=>wipe('votes','vC','vM','Clear votes','votes');
   $('a1').onclick=()=>ann(1);$('a2').onclick=()=>ann(2);$('a0').onclick=()=>ann(0);
+}
+const armed={};
+async function wipe(col,bid,mid,label,what){
+  const b=$(bid),m=$(mid);
+  if(Date.now()-(armed[bid]||0)>5000){armed[bid]=Date.now();b.classList.add('armed');b.textContent='Tap again to delete all '+what;setTimeout(()=>{const x=$(bid);if(x){x.classList.remove('armed');x.textContent=label}},5000);return}
+  armed[bid]=0;b.disabled=true;m.textContent='Clearing…';
+  try{const snap=await db.collection(col).get();
+    for(let i=0;i<snap.docs.length;i+=400){const w=db.batch();snap.docs.slice(i,i+400).forEach(d=>w.delete(d.ref));await w.commit()}
+    m.textContent='All '+what+' cleared';m.style.color='var(--ok)'}
+  catch(x){b.disabled=false;m.textContent='Couldn’t clear: only the organiser account can do this.';m.style.color='var(--red)'}
 }
 let clrArmed=0;
 async function clearScores(){
@@ -368,7 +437,7 @@ async function saveTeams(){
   const old=teams(),used=new Set(),pick=names.map(n=>{const o=old.find(o=>o.name===n.slice(0,60)&&!used.has(o.id));if(o)used.add(o.id);return o});
   names.forEach((n,i)=>{if(!pick[i]&&old[i]&&!used.has(old[i].id)){pick[i]=old[i];used.add(old[i].id)}});
   const list=names.map((n,i)=>{const o=pick[i];return {id:o?.id||('t'+Date.now().toString(36)+i),name:n.slice(0,60),...(o?.logo?{logo:o.logo}:{})}});
-  const cur=list.some(t=>t.id===cfg?.current)?cfg.current:(list[0]?.id||null);
+  const cur=list.some(t=>t.id===cfg?.current)?cfg.current:null;
   await setCfg({teams:list,current:cur});
   const m=$('teamsM');if(m&&!m.textContent){m.textContent='Saved';m.style.color='var(--ok)'}
 }
@@ -376,8 +445,9 @@ async function saveTeams(){
 /* ---------- routing & data ---------- */
 function render(){
   const v=view();
-  for(const k of ['judge','screen','setup']){$('v-'+k).hidden=k!==v;$('nv-'+k).classList.toggle('on',k===v)}
-  if(v==='judge')judgeShell();else if(v==='screen')renderScreen();else renderSetup();
+  for(const k of ['judge','screen','setup','vote']){$('v-'+k).hidden=k!==v;$('nv-'+k).classList.toggle('on',k===v)}
+  document.querySelector('nav.views').hidden=v==='vote';
+  if(v==='judge')judgeShell();else if(v==='screen')renderScreen();else if(v==='vote')renderVote();else renderSetup();
 }
 addEventListener('hashchange',render);
 
@@ -399,8 +469,9 @@ function start(data){
       const v=view();
       if(v==='judge'){
         if(!$('chips')||!st.me)judgeShell();
-        else{ if(cfg&&cfg.current!==prevCur&&!st.dirty){st.pick=cfg.current;loadDraft();renderCard()} renderChips(); }
+        else{ if(cfg?.current&&cfg.current!==prevCur&&!st.dirty){st.pick=cfg.current;loadDraft();renderCard()} renderChips(); }
       }else if(v==='screen')renderScreen();
+      else if(v==='vote')renderVote();
       else if(!['teamsI','winS','runS'].includes(document.activeElement?.id))renderSetup();
     },e=>{err='Couldn’t load the scoreboard: '+(e?.message||'check the Firestore rules');render()});
     db.collection('scores').onSnapshot(s=>{
@@ -409,6 +480,12 @@ function start(data){
       if(v==='judge'){ if(!st.dirty&&$('card')){loadDraft();renderCard()} renderChips(); }
       else if(v==='screen')renderScreen();
       else if(!['teamsI','winS','runS'].includes(document.activeElement?.id))renderSetup();
+    },()=>{});
+    db.collection('votes').onSnapshot(s=>{
+      votes=s.docs.map(x=>({id:x.id,...x.data()}));
+      const v=view();
+      if(v==='vote')renderVote();else if(v==='screen')renderScreen();
+      else if(v==='setup'&&!['teamsI','winS','runS'].includes(document.activeElement?.id))renderSetup();
     },()=>{});
   });
 }
